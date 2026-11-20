@@ -398,7 +398,7 @@ class RouterBenchAlgorithm(RoutingAlgorithm):
         super().__init__(config, **kwargs)
         self.pre_train_done = False
 
-        self.train_data = pd.read_pickle(config.training_data_path)
+        self.train_data = self._get_training_data()
         models = []
         for c in self.train_data.columns:
             if "|output_quality" in c:
@@ -473,6 +473,10 @@ class RouterBenchAlgorithm(RoutingAlgorithm):
     @abstractmethod
     def pre_train(self):
         pass
+
+    def _get_training_data(self):
+        file_name = self.config.training_data_path.replace("{{SITE}}", self.site)
+        return pd.read_pickle(file_name)
 
 
 class KNNRouterBench(RouterBenchAlgorithm):

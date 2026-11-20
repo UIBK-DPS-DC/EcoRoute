@@ -45,6 +45,7 @@ services:
       - ./hf_datasets:/data/hf_datasets
       - ./db:/data/db
       - ./mab:/data/mab
+      - ./routerbench:/data/routerbench
       - ./config/router:/config
     env_file:
       - ./config/env/.env
@@ -66,6 +67,7 @@ services:
       - ./hf_datasets:/data/hf_datasets
       - ./db:/data/db
       - ./mab:/data/mab
+      - ./routerbench:/data/routerbench
       - ./config/router:/config
     env_file:
       - ./config/env/.env
@@ -87,6 +89,7 @@ services:
       - ./hf_datasets:/data/hf_datasets
       - ./db:/data/db
       - ./mab:/data/mab
+      - ./routerbench:/data/routerbench
       - ./config/router:/config
     env_file:
       - ./config/env/.env

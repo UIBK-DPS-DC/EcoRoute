@@ -26,10 +26,10 @@ database:
   file_name: "metrics-{{ROUTER_ID}}.duckdb"
 
 routing:
-  algorithm: "collection"
+  algorithm: "mab"
   model_path: null
   model_save_dir: "/data/mab"
-  training_data_path: "/data/routerbench/training_data.pkl"
+  training_data_path: "/data/routerbench/training_data_{{SITE}}.pkl"
   embedding_model: "all-MiniLM-L12-v2" 
   
   mab:

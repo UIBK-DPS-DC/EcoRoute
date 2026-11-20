@@ -25,6 +25,26 @@
         dest: "/home/cc/code"
         owner: cc
         group: cc
+  
+- name: Copy RouterBench datasets
+  hosts: router
+  tags: datasets
+  become: yes
+  remote_user: cc
+
+  tasks:
+    - name: Ensure routerbench directory exists
+      file:
+        path: /home/cc/code/routerbench
+        state: directory
+        mode: '0755'
+
+    - name: Copy routerbench datasets
+      copy:
+        src: "../../data/routerbench"
+        dest: "/home/cc/code"
+        owner: cc
+        group: cc
 
 - name: Copy configs
   hosts: router
