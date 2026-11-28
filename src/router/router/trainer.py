@@ -80,6 +80,13 @@ class Trainer:
             logger.error("Bounds file not found")
             self.bounds = {}
 
+        try:
+            with open(config.average_metric_file_path, "r") as f:
+                self.average_metrics = yaml.safe_load(f)
+        except FileNotFoundError:
+            logger.error("Average metrics file not found")
+            self.average_metrics = {}
+
         logger.info("Trainer initialized")
 
     def normalize_metric(self, value, metric_name, dataset, subset=None):
@@ -234,13 +241,13 @@ class Trainer:
         dataset = training_sample.dataset
         subset = training_sample.subset
 
-        mean_energy = self.duckdb.get_mean_energy_for_task(training_sample.task)
-        mean_response_time = self.duckdb.get_mean_response_time_for_task(
-            training_sample.task
+        mean_energy = self._retrieve_average_metric(
+            "energy_adjusted", training_sample.llm_id
         )
-        mean_output_quality = self.duckdb.get_mean_output_quality_for_task(
-            training_sample.task
+        mean_response_time = self._retrieve_average_metric(
+            "response_time", training_sample.llm_id
         )
+        mean_output_quality = 0.0
 
         pending_queries = None
         for model in training_sample.available_models:
@@ -281,6 +288,20 @@ class Trainer:
         )
 
         return -reward, normalized_output_quality, output_quality
+
+    def _retrieve_average_metric(self, metric: str, llm_id: str):
+        if llm_id in self.average_metrics:
+            if metric in self.average_metrics[llm_id]:
+                return self.average_metrics[llm_id][metric]
+            else:
+                logger.warning(
+                    f"No entry for metric {metric} in average metrics for model {llm_id}"
+                )
+
+        else:
+            logger.warning(f"No entry in average metrics for model {llm_id}")
+
+        return self.average_metrics["default"][metric]
 
     def _do_train(self):
         enough_unprocessed_metrics = (

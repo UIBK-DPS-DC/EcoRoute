@@ -19,6 +19,7 @@ trainer:
   lambda_efficiency: 0.5
   lambda_time: 0.5
   bounds_file_path: "/config/bounds.yml"
+  average_metric_file_path: "/config/average_metrics.yml"
   dummy_output_quality: False
 
 database:

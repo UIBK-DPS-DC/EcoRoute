@@ -85,6 +85,7 @@ class TrainerConfig(BaseModel):
     lambda_time: float = 0.5
 
     bounds_file_path: str = "/config/bounds.yml"
+    average_metric_file_path: str = "/config/average_metrics.yml"
     dummy_output_quality: bool = False
 
 
