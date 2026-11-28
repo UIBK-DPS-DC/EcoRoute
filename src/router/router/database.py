@@ -50,6 +50,7 @@ class AvailableModel(AvailableAction):
 class TrainingSample(BaseModel):
     query_id: str
     prompt: str
+    prompt_embedding: str
     timestamp: datetime
     llm_id: str
     site: str
@@ -86,6 +87,7 @@ class DuckDB:
     CREATE TABLE IF NOT EXISTS metrics (
         query_id VARCHAR,
         prompt VARCHAR,
+        prompt_embedding VARCHAR,
         timestamp TIMESTAMP,
         llm_id VARCHAR,
         site VARCHAR,
@@ -214,6 +216,7 @@ class DuckDB:
         self,
         query_id,
         prompt,
+        prompt_embedding,
         llm_id,
         site,
         task,
@@ -235,6 +238,7 @@ class DuckDB:
         params = [
             query_id,
             prompt,
+            prompt_embedding,
             datetime.now(),
             llm_id,
             site,
@@ -250,7 +254,7 @@ class DuckDB:
             processed,
         ]
         con.execute(
-            f"INSERT INTO metrics (query_id, prompt, timestamp, llm_id, site, task, difficulty, response, response_time, network_time, routing_time, execution_time, energy, routing_confidence, processed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"INSERT INTO metrics (query_id, prompt, prompt_embedding, timestamp, llm_id, site, task, difficulty, response, response_time, network_time, routing_time, execution_time, energy, routing_confidence, processed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             parameters=params,
         )
         self.metrics_since_last_training_batch += 1

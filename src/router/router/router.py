@@ -2,9 +2,8 @@ import asyncio
 import json
 import logging
 import os
-import random
 import time
-from typing import Dict, List
+from typing import List
 
 import numpy as np
 from nats.js.errors import BadRequestError, BucketNotFoundError
@@ -13,7 +12,7 @@ from .classification import Classifier
 from .config import AppConfig
 from .database import AvailableModel, AvailableRouter, DuckDB
 from .models import PendingRequest, Query, QueryTimes
-from .routing import Routing, get_algorithm
+from .routing import get_algorithm
 from .trainer import Trainer
 
 logger = logging.getLogger(__name__)
@@ -174,7 +173,7 @@ class Router:
         if not self.config.use_task_classification:
             return {}
 
-        task_pred, probs = self.task_classifier.predict(query)
+        task_pred, probs, query_embedding = self.task_classifier.predict(query)
 
         logger.info(
             f"Task classification: Predicted task = {task_pred} | Probabilities = {probs}"
@@ -184,7 +183,7 @@ class Router:
         if self.config.use_difficulty_classification:
             difficulty_score = self.difficulty_classifier.predict(query)
 
-        return {"task": task_pred, "difficulty": difficulty_score}
+        return {"task": task_pred, "difficulty": difficulty_score}, query_embedding
 
     def route(self, query: Query, pending_requests_per_llm: dict[str, int]):
         available_models = self._get_available_models()
@@ -193,7 +192,7 @@ class Router:
             logger.warning("No LLMs available")
             return None
 
-        context = self.generate_routing_context(query.query)
+        context, query_embedding = self.generate_routing_context(query.query)
 
         possible_models = self.duckdb.get_model_performance_metrics(
             available_models, context["task"]
@@ -217,8 +216,9 @@ class Router:
                 router.pending_requests = pending_requests_per_llm[router.id]
 
         selection_probs = self.routing.predict(
-            available_routers, possible_models, context, query.query
+            available_routers, possible_models, context, str(query_embedding.tolist())
         )
+
         logger.info(f"Model selection probabilities = {selection_probs}")
 
         selection_idx = np.random.choice(
@@ -238,6 +238,7 @@ class Router:
             context,
             possible_models,
             available_routers,
+            query_embedding,
         )
 
     async def handle_llm_update(self, msg):
@@ -315,12 +316,21 @@ class Router:
         pending_requests_per_llm_snapshot = self.pending_requests_per_llm
 
         routing_result = await asyncio.to_thread(
-            self.route, query, pending_requests_per_llm_snapshot
+            self.route,
+            query,
+            pending_requests_per_llm_snapshot,
         )
         if routing_result is None:
             return
 
-        selection, prob, context, possible_models, available_routers = routing_result
+        (
+            selection,
+            prob,
+            context,
+            possible_models,
+            available_routers,
+            query_embedding,
+        ) = routing_result
 
         routing_time = time.perf_counter() - routing_start_time
 
@@ -390,6 +400,7 @@ class Router:
             await self._store_query(
                 id=query.query_id,
                 prompt=query.query,
+                prompt_embedding=query_embedding,
                 llm_id=selection_id,
                 task=context["task"],
                 difficulty=context["difficulty"],
@@ -465,6 +476,7 @@ class Router:
         await self._store_query(
             query.query_id,
             query.query,
+            query_embedding,
             selection_id,
             context["task"],
             context["difficulty"],
@@ -523,6 +535,7 @@ class Router:
         self,
         id,
         prompt,
+        prompt_embedding,
         llm_id,
         task,
         difficulty,
@@ -539,6 +552,7 @@ class Router:
         self.duckdb.insert(
             query_id=id,
             prompt=prompt,
+            prompt_embedding=prompt_embedding,
             llm_id=llm_id,
             site=self.site,
             task=task,

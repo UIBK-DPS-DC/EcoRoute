@@ -29,7 +29,7 @@ class RoutingAlgorithm(ABC):
         router_library: List[AvailableRouter],
         llm_library: List[AvailableModel],
         context,
-        prompt: str,
+        prompt,
     ):
         pass
 
@@ -60,7 +60,7 @@ class Heuristic(RoutingAlgorithm):
         router_library: List[AvailableRouter],
         llm_library: List[AvailableModel],
         context,
-        prompt: str,
+        prompt,
     ):
         num_actions = len(router_library) + len(llm_library)
 
@@ -147,9 +147,14 @@ class Routing(RoutingAlgorithm):
         router_library: List[AvailableRouter],
         llm_library: List[AvailableModel],
         context,
-        prompt: str,
+        prompt,
     ):
-        vw_string = self._create_vw_format(router_library, llm_library, context)
+        vw_string = self._create_vw_format(
+            router_library=router_library,
+            llm_library=llm_library,
+            context=context,
+            prompt=prompt,
+        )
         logger.info(f"VW format:\n{vw_string}")
 
         selection_probs = self.vw.predict(vw_string)
@@ -159,11 +164,22 @@ class Routing(RoutingAlgorithm):
         return selection_probs
 
     def learn(
-        self, router_library, llm_library, context, selected_llm, selection_prob, cost
+        self,
+        router_library,
+        llm_library,
+        context,
+        selected_llm,
+        selection_prob,
+        cost,
+        prompt,
     ):
         training_data = {selected_llm: {"cost": cost, "prob": selection_prob}}
         vw_string = self._create_vw_format(
-            router_library, llm_library, context, training_data
+            router_library=router_library,
+            llm_library=llm_library,
+            context=context,
+            prompt=prompt,
+            training_data=training_data,
         )
         logger.info(f"Learning string:\n{vw_string}")
         self.vw.learn(vw_string)
@@ -183,12 +199,14 @@ class Routing(RoutingAlgorithm):
         router_library: List[AvailableRouter],
         llm_library: List[AvailableModel],
         context,
+        prompt,
         training_data=None,
     ):
         context_string = " ".join(
-            [f"{cont}:{value}" for cont, value in context.items() if value is not None]
+            [f"{cont}={value}" for cont, value in context.items() if value is not None]
         )
-        shared_features = f"shared |Task {context_string}"
+        shared_features = f"shared |Task {context_string} prompt={prompt}"
+
         action_string = self._create_actions_string(
             router_library=router_library,
             llm_library=llm_library,

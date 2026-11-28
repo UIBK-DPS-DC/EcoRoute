@@ -120,7 +120,7 @@ class TaskClassifier(Classifier):
 
         pred_index = np.argmax(probs)
 
-        return self.tasks[pred_index], probs
+        return self.tasks[pred_index], probs, z
 
     def _build_prompt(self, dataset_name, sample, prompt_templates):
         if dataset_name not in prompt_templates:

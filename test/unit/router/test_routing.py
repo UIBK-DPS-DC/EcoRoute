@@ -159,6 +159,7 @@ def test_learn(models, routers):
             selected_llm="12345",
             selection_prob=0.75,
             cost=12.0,
+            prompt="[0.123 0.456 0.789]",
         )
         mock_learn.assert_called_once()
 
@@ -178,7 +179,7 @@ def test_learn(models, routers):
             ],
             [],
             None,
-            "shared |Task task:classification\n|Model model=12345 pending_requests=5\n",
+            "shared |Task task=classification prompt=[0.123 0.456 0.789]\n|Model model=12345 pending_requests=5\n",
         ),
         (
             [
@@ -199,7 +200,7 @@ def test_learn(models, routers):
             ],
             [],
             None,
-            "shared |Task task:classification\n|Model model=12345 pending_requests=5\n|Model model=23456 pending_requests=0\n",
+            "shared |Task task=classification prompt=[0.123 0.456 0.789]\n|Model model=12345 pending_requests=5\n|Model model=23456 pending_requests=0\n",
         ),
         (
             [
@@ -228,7 +229,7 @@ def test_learn(models, routers):
                 )
             ],
             {"23456": {"cost": 12.0, "prob": 0.75}},
-            "shared |Task task:classification\n|Model model=12345 pending_requests=5\n1:12.0:0.75 |Model model=23456 pending_requests=0\n|Model router=98765 pending_requests=2",
+            "shared |Task task=classification prompt=[0.123 0.456 0.789]\n|Model model=12345 pending_requests=5\n1:12.0:0.75 |Model model=23456 pending_requests=0\n|Model router=98765 pending_requests=2",
         ),
     ],
 )
@@ -239,6 +240,7 @@ def test_create_vw_format(models, routers, training, expected):
         router_library=routers,
         llm_library=models,
         context={"task": "classification"},
+        prompt="[0.123 0.456 0.789]",
         training_data=training,
     )
 

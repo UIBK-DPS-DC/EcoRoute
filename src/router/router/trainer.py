@@ -319,6 +319,7 @@ class Trainer:
                         selected_llm,
                         sample.routing_confidence,
                         cost,
+                        sample.prompt_embedding,
                     )
 
                 self.time_since_last_training = time.perf_counter()
