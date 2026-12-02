@@ -25,6 +25,8 @@ class KNNRoutingConfig(BaseModel):
     n_neighbors: int = 50
     distance_metric: str = "cosine"
     leaf_size: int = 30
+    average_metrics_file_path: str = "/config/average_metrics.yml"
+    willingness_to_pay: float = 1.0
 
 
 class MLPRoutingConfig(BaseModel):
@@ -32,6 +34,8 @@ class MLPRoutingConfig(BaseModel):
     activation_function: str = "relu"
     learning_rate_method: str = "constant"
     learning_rate: float = 0.001
+    average_metrics_file_path: str = "/config/average_metrics.yml"
+    willingness_to_pay: float = 1.0
 
 
 class RandomConfig(BaseModel):

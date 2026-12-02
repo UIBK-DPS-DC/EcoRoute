@@ -1,14 +1,15 @@
+import asyncio
 import logging
 import os
 import random
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import List
-import asyncio
 
 import numpy as np
 import pandas as pd
 import vowpalwabbit
+import yaml
 from sentence_transformers import SentenceTransformer
 from tqdm import tqdm
 
@@ -126,7 +127,6 @@ class Heuristic(RoutingAlgorithm):
 
 class Routing(RoutingAlgorithm):
     def __init__(self, config: RoutingConfig, **kwargs):
-        # self.site = os.getenv("SITE", "uc")
         self.save_dir = config.model_save_dir
 
         mab_options = " ".join(["--cb_explore_adf -q TM", config.mab.mab_options])
@@ -496,6 +496,21 @@ class RouterBenchAlgorithm(RoutingAlgorithm):
         file_name = self.config.training_data_path.replace("{{SITE}}", self.site)
         return pd.read_pickle(file_name)
 
+    def _retrieve_average_energy_consumption(self, model_name: str):
+        if model_name in self.average_metrics:
+            if "energy_adjusted_baselines" in self.average_metrics[model_name]:
+                return float(
+                    self.average_metrics[model_name]["energy_adjusted_baselines"]
+                )
+            else:
+                logger.warning(
+                    f"No average energy consumption for {model_name} available."
+                )
+        else:
+            logger.warning(f"No entry in average metrics for {model_name}.")
+
+        return 0.0
+
 
 class KNNRouterBench(RouterBenchAlgorithm):
     def __init__(
@@ -504,6 +519,9 @@ class KNNRouterBench(RouterBenchAlgorithm):
         **kwargs,
     ) -> None:
         super().__init__(config, **kwargs)
+        self.willingness_to_pay = config.knn.willingness_to_pay
+        with open(config.knn.average_metrics_file_path, "r") as f:
+            self.average_metrics = yaml.safe_load(f)
 
     def pre_train(self):
         try:
@@ -535,13 +553,13 @@ class KNNRouterBench(RouterBenchAlgorithm):
 
         performance_scores = self.calc_performance_scores(prompt_embeddings)
 
-        weight = 1.0
         for model_name in self.models_to_route:
             performance_scores[model_name] = performance_scores[
                 model_name
-            ] * weight - 0.5 * (
-                self.model_stats[model_name]["response_time"]
-                + self.model_stats[model_name]["energy"]
+            ] * self.willingness_to_pay - (
+                self._retrieve_average_energy_consumption(
+                    model_name=model_name.split("|")[0]
+                )
             )
         models_to_route_to = performance_scores.idxmax(axis=1)
         selected_model = models_to_route_to.values[0]
@@ -591,6 +609,9 @@ class MLPRouterBench(RouterBenchAlgorithm):
         **kwargs,
     ) -> None:
         super().__init__(config, **kwargs)
+        self.willingness_to_pay = config.mlp.willingness_to_pay
+        with open(config.mlp.average_metrics_file_path, "r") as f:
+            self.average_metrics = yaml.safe_load(f)
 
     def pre_train(self):
         try:
@@ -635,13 +656,13 @@ class MLPRouterBench(RouterBenchAlgorithm):
 
         performance_scores: dict = self.return_optimal_model(prompt_embeddings)
 
-        weight = 1.0
         for model_name in self.models_to_route:
             performance_scores[model_name] = performance_scores[
                 model_name
-            ] * weight - 0.5 * (
-                self.model_stats[model_name]["response_time"]
-                + self.model_stats[model_name]["energy"]
+            ] * self.willingness_to_pay - (
+                self._retrieve_average_energy_consumption(
+                    model_name=model_name.split("|")[0]
+                )
             )
 
         best_model = pd.DataFrame(performance_scores).idxmax(axis=1)

@@ -20,7 +20,7 @@ trainer:
   lambda_time: 0.5
   bounds_file_path: "/config/bounds.yml"
   average_metric_file_path: "/config/average_metrics.yml"
-  dummy_output_quality: False
+  dummy_output_quality: true
 
 database:
   file_path: "/data/db/"
@@ -43,12 +43,16 @@ routing:
     n_neighbors: 50
     distance_metric: "cosine"
     leaf_size: 30
+    average_metrics_file_path: "/config/average_metrics.yml"
+    willingness_to_pay: 1.0
   
   mlp:
     hidden_layer_sizes: [100, 100, 100]
     activation_function: "relu"
     learning_rate_method: "constant"
     learning_rate: 0.001
+    average_metrics_file_path: "/config/average_metrics.yml"
+    willingness_to_pay: 1.0
 
   random:
     num_models:

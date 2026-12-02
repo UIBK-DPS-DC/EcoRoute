@@ -1,39 +1,66 @@
 PleIAs-baguettotron-600m:
   energy: 0.0947792208
   energy_adjusted: 0.0947792208
+  energy_adjusted_baselines: 1.2e-09
+  energy_baselines: 1.4e-09
   response_time: 0.1656278368
+  response_time_baselines: 2.64e-08
 Qwen-Qwen2-5-0-5B-Instruct-GGUF:
   energy: 27.9645033319
   energy_adjusted: 55.0424245043
+  energy_adjusted_baselines: 7.11e-07
+  energy_baselines: 4.067e-07
   response_time: 13.0970575224
+  response_time_baselines: 2.0885e-06
 Qwen-Qwen2-5-Coder-0-5B-Instruct-GGUF:
   energy: 17.0255299377
   energy_adjusted: 32.6530234953
+  energy_adjusted_baselines: 4.218e-07
+  energy_baselines: 2.476e-07
   response_time: 12.1896232777
+  response_time_baselines: 1.9438e-06
 Qwen-Qwen2-5-Math-7B-Instruct:
   energy: 0.189699115
   energy_adjusted: 0.189699115
+  energy_adjusted_baselines: 2.5e-09
+  energy_baselines: 2.8e-09
   response_time: 0.1958328647
+  response_time_baselines: 3.12e-08
 XHToken-Spark-X2-5-4B-GGUF:
   energy: 45.8621427195
   energy_adjusted: 52.2954561547
+  energy_adjusted_baselines: 6.755e-07
+  energy_baselines: 6.67e-07
   response_time: 37.6261210494
+  response_time_baselines: 6.0e-06
 allenai-OLMo-2-0425-1B-Instruct-GGUF:
   energy: 16.392180988
   energy_adjusted: 34.5359130383
+  energy_adjusted_baselines: 4.461e-07
+  energy_baselines: 2.384e-07
   response_time: 13.906026983
+  response_time_baselines: 2.2175e-06
 bartowski-Altworld_Hemmingway-1-GGUF:
   energy: 19.587978609
   energy_adjusted: 27.0749380869
+  energy_adjusted_baselines: 3.497e-07
+  energy_baselines: 2.849e-07
   response_time: 20.8118506754
+  response_time_baselines: 3.3187e-06
 bartowski-HuggingFaceTB_SmolLM3-3B-GGUF:
   energy: 31.7860358046
   energy_adjusted: 50.5631615395
+  energy_adjusted_baselines: 6.531e-07
+  energy_baselines: 4.623e-07
   response_time: 19.3258786559
+  response_time_baselines: 3.0818e-06
 bytkim-Qwen3-8-27B-pi-GGUF:
   energy: 17.2472959583
   energy_adjusted: 33.1909419097
+  energy_adjusted_baselines: 4.287e-07
+  energy_baselines: 2.508e-07
   response_time: 21.8205331705
+  response_time_baselines: 3.4796e-06
 default:
   energy: 35.88528796027793
   energy_adjusted: 54.04976343326412
@@ -41,28 +68,49 @@ default:
 jialinyyzz-humanizer-GGUF:
   energy: 35.668866882
   energy_adjusted: 39.1187688443
+  energy_adjusted_baselines: 5.053e-07
+  energy_baselines: 5.187e-07
   response_time: 11.2975482931
+  response_time_baselines: 1.8015e-06
 meta-llama-CodeLlama-13b-Instruct-hf:
   energy: 0.3122553191
   energy_adjusted: 0.3122553191
+  energy_adjusted_baselines: 4.0e-09
+  energy_baselines: 4.5e-09
   response_time: 0.1586284598
+  response_time_baselines: 2.53e-08
 meta-llama-Llama-3-1-8B-Instruct:
   energy: 412.5678343949
   energy_adjusted: 464.5235477707
+  energy_adjusted_baselines: 6.0e-06
+  energy_baselines: 6.0e-06
   response_time: 5.3731529212
+  response_time_baselines: 8.568e-07
 router_edge:
   energy: 27.8060785563
   energy_adjusted: 45.0179957464
+  energy_adjusted_baselines: 5.815e-07
+  energy_baselines: 4.044e-07
   response_time: 19.2289414977
+  response_time_baselines: 3.0663e-06
 router_tacc:
   energy: 24.1680471498
   energy_adjusted: 33.1282162803
+  energy_adjusted_baselines: 4.279e-07
+  energy_baselines: 3.515e-07
   response_time: 17.9766440463
+  response_time_baselines: 2.8666e-06
 router_uc:
   energy: 121.39988161
   energy_adjusted: 136.7763962851
+  energy_adjusted_baselines: 1.7667e-06
+  energy_baselines: 1.7655e-06
   response_time: 1.7551078106
+  response_time_baselines: 2.799e-07
 webAI-Official-TwIL-LM3-Pro:
   energy: 193.83484
   energy_adjusted: 218.7617
+  energy_adjusted_baselines: 2.8256e-06
+  energy_baselines: 2.819e-06
   response_time: 2.8822969705
+  response_time_baselines: 4.596e-07
