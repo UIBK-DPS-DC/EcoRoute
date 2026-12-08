@@ -7,6 +7,7 @@ import time
 from glob import glob
 
 import httpx
+import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
@@ -77,6 +78,22 @@ async def send_at_rate(df, rps):
         await asyncio.gather(*tasks)
 
 
+async def send_at_rate_poisson(df, intervals):
+    async with httpx.AsyncClient(timeout=httpx.Timeout(None)) as client:
+        tasks = []
+
+        for i, (_, row) in tqdm(
+            enumerate(df.iterrows()), desc="Sending requests", total=df.shape[0]
+        ):
+            await asyncio.sleep(intervals[i])
+
+            tasks.append(
+                asyncio.create_task(send_request(client, create_json_for_sample(row)))
+            )
+
+        await asyncio.gather(*tasks)
+
+
 parser = argparse.ArgumentParser(prog="Trace generator")
 
 parser.add_argument(
@@ -119,6 +136,18 @@ parser.add_argument(
     help="Amount of samples in the testset (from back to front)",
 )
 
+parser.add_argument(
+    "--dist",
+    choices=["uniform", "poisson"],
+    default="uniform",
+    help="Distribution from which the sending rate is generated (uniform or poisson)",
+)
+parser.add_argument(
+    "--seed",
+    type=int,
+    default=None,
+    help="Random seed for generating the sending rates with the poisson distribution. If left empty, no seed is used.",
+)
 
 args = parser.parse_args()
 
@@ -132,7 +161,7 @@ exceptions = args.skip
 
 num_samples = int(args.num * 60 * args.time)
 
-sending = send_at_rate
+distribution = args.dist
 
 datasets = []
 
@@ -188,4 +217,13 @@ for file in glob(os.path.join(data_path, "prepared-*.pkl")):
 combined = pd.concat(total_samples, ignore_index=True)
 combined = combined.sample(frac=1, random_state=42).reset_index(drop=True)
 
-asyncio.run(sending(combined, args.num))
+if distribution == "uniform":
+    asyncio.run(send_at_rate(combined, args.num))
+else:
+    if args.seed is not None:
+        rng = np.random.default_rng(args.seed)
+        intervals = rng.exponential(scale=1 / args.num, size=num_samples)
+    else:
+        intervals = np.random.exponential(scale=1 / args.num, size=num_samples)
+    print(f"INTERVALS: {intervals}")
+    asyncio.run(send_at_rate_poisson(combined, intervals))
