@@ -5,17 +5,44 @@
   remote_user: cc
 
   tasks:
+    - name: Ensure powercap group exists
+      ansible.builtin.group:
+        name: powercap
+        system: true
+        state: present
+      register: powercap_group
+
+    - name: Store powercap group GID
+      ansible.builtin.set_fact:
+        powercap_gid: "{{ powercap_group.gid }}"
+
+    - name: Find RAPL energy counters
+      ansible.builtin.find:
+        paths: /sys/devices/virtual/powercap
+        patterns: energy_uj
+        recurse: true
+        file_type: file
+      register: rapl_counters
+
+    - name: Set RAPL counter permissions
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        group: powercap
+        mode: "g+r"
+      loop: "{{ rapl_counters.files }}"
+
     - name: Copy router directory
       copy:
         src: "../../src/router"
         dest: "/home/cc/code"
         owner: cc
         group: cc
-    
-    - name: Copy docker compose
-      copy:
-        src: "../../src/docker-compose.yml"
-        dest: "/home/cc/code/docker-compose.yml"
+
+    - name: Deploy Docker Compose configuration
+      ansible.builtin.template:
+        src: "../../src/docker-compose.yml.j2"
+        dest: /home/cc/code/docker-compose.yml
+        mode: "0644"
         owner: cc
         group: cc
 

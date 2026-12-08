@@ -274,7 +274,7 @@ class Trainer:
             # normalized_energy = self.normalize_metric(
             #     training_sample.energy, "energy", dataset, subset
             # )
-            normalized_energy = training_sample.energy
+            normalized_energy = training_sample.total_energy()
 
         reward = self.compute_reward(
             output_quality,

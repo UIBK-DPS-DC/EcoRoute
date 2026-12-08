@@ -65,6 +65,7 @@ class TrainingSample(BaseModel):
     routing_time: Optional[float] = None
     execution_time: Optional[float] = None
     energy: Optional[float] = None
+    energy_router: Optional[float] = None
     routing_confidence: float
     processed: bool = False
     target: Optional[str] = None
@@ -75,6 +76,12 @@ class TrainingSample(BaseModel):
 
     def failed(self) -> bool:
         return self.response is None
+
+    def total_energy(self) -> float:
+        if self.energy is None or self.energy_router is None:
+            return 1.0
+
+        return self.energy + self.energy_router
 
 
 class DuckDB:
@@ -102,6 +109,7 @@ class DuckDB:
         routing_time DOUBLE,
         execution_time DOUBLE DEFAULT NULL,
         energy DOUBLE DEFAULT NULL,
+        energy_router DOUBLE DEFAULT NULL,
         routing_confidence DOUBLE,
         processed BOOLEAN DEFAULT FALSE      
     )
@@ -227,6 +235,7 @@ class DuckDB:
         routing_time,
         execution_time,
         energy,
+        energy_router,
         routing_confidence,
         available_models: List[AvailableModel],
         available_routers: List[AvailableRouter],
@@ -250,11 +259,12 @@ class DuckDB:
             routing_time,
             execution_time,
             energy,
+            energy_router,
             routing_confidence,
             processed,
         ]
         con.execute(
-            f"INSERT INTO metrics (query_id, prompt, prompt_embedding, timestamp, llm_id, site, task, difficulty, response, response_time, network_time, routing_time, execution_time, energy, routing_confidence, processed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"INSERT INTO metrics (query_id, prompt, prompt_embedding, timestamp, llm_id, site, task, difficulty, response, response_time, network_time, routing_time, execution_time, energy, energy_router, routing_confidence, processed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             parameters=params,
         )
         self.metrics_since_last_training_batch += 1

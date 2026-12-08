@@ -6,6 +6,7 @@ import time
 from typing import List
 
 import numpy as np
+import pyRAPL
 from nats.js.errors import BadRequestError, BucketNotFoundError
 
 from .classification import Classifier
@@ -42,6 +43,9 @@ class Router:
         self.trainer = Trainer(self.duckdb, self.routing, config.trainer)
         self.model_ttl = self.config.model_ttl
         self.heartbeat_interval = self.config.router_heartbeat_interval_seconds
+
+        pyRAPL.setup()
+
         logger.info("Router initialized")
 
         # Just for RouterBench testing
@@ -306,6 +310,9 @@ class Router:
     async def handle_query(
         self, query: Query, query_from_router_receive_timestamp: float = None
     ):
+        energy_meter = pyRAPL.Measurement("bar")
+        energy_meter.begin()
+
         start_time = time.perf_counter()
         start_time_timestamp = time.time()
 
@@ -422,6 +429,19 @@ class Router:
 
         finally:
             self.pending_requests_per_llm[selection_id] -= 1
+            energy_meter.end()
+            energy_meter_result = energy_meter.result
+            energy_pkg = (
+                0.0
+                if energy_meter_result.pkg is None
+                else np.asarray(energy_meter_result.pkg).sum()
+            )
+            energy_dram = (
+                0.0
+                if energy_meter_result.dram is None
+                else np.asarray(energy_meter_result.dram).sum()
+            )
+            energy_router = (energy_pkg + energy_dram) / 1e6
 
         del self.pending_requests[query.query_id]
 
@@ -453,7 +473,8 @@ class Router:
         self.duckdb.insert_query_times(query.query_id, selection_id, query_times)
 
         logger.info(f"Results for query {query.query_id}")
-        logger.info(f"Energy: {response['energy']}")
+        logger.info(f"Energy LLM: {response['energy']}")
+        logger.info(f"Energy router: {energy_router}")
         logger.info(f"Routing time: {routing_time}")
         logger.info(f"Execution time: {response['execution_time']}")
         logger.info(f"Network time: {network_time}")
@@ -486,6 +507,7 @@ class Router:
             network_time,
             latency,
             response["energy"],
+            energy_router,
             prob,
             possible_models,
             available_routers,
@@ -545,6 +567,7 @@ class Router:
         network_time,
         response_time,
         energy,
+        energy_router,
         selection_probability,
         possible_models,
         available_routers,
@@ -563,6 +586,7 @@ class Router:
             routing_time=routing_time,
             execution_time=execution_time,
             energy=energy,
+            energy_router=energy_router,
             routing_confidence=selection_probability,
             available_models=possible_models,
             available_routers=available_routers,

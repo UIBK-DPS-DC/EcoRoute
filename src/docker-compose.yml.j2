@@ -37,6 +37,8 @@ services:
   router-uc:
     build: ./router
     container_name: "router-uc"
+    group_add:
+      - "{{ powercap_gid }}"
     environment:
       - ROUTER_ID=router-uc
       - NATS_URL=host.docker.internal
@@ -47,6 +49,10 @@ services:
       - ./mab:/data/mab
       - ./routerbench:/data/routerbench
       - ./config/router:/config
+      - type: bind
+        source: /sys/devices/virtual/powercap
+        target: /sys/class/powercap
+        read_only: true
     env_file:
       - ./config/env/.env
     # depends_on:
@@ -59,6 +65,8 @@ services:
   router-tacc:
     build: ./router
     container_name: "router-tacc"
+    group_add:
+      - "{{ powercap_gid }}"
     environment:
       - ROUTER_ID=router-tacc
       - NATS_URL=host.docker.internal
@@ -69,6 +77,10 @@ services:
       - ./mab:/data/mab
       - ./routerbench:/data/routerbench
       - ./config/router:/config
+      - type: bind
+        source: /sys/devices/virtual/powercap
+        target: /sys/class/powercap
+        read_only: true
     env_file:
       - ./config/env/.env
     # depends_on:
@@ -81,6 +93,8 @@ services:
   router-edge:
     build: ./router
     container_name: "router-edge"
+    group_add:
+      - "{{ powercap_gid }}"
     environment:
       - ROUTER_ID=router-edge
       - NATS_URL=host.docker.internal
@@ -91,6 +105,10 @@ services:
       - ./mab:/data/mab
       - ./routerbench:/data/routerbench
       - ./config/router:/config
+      - type: bind
+        source: /sys/devices/virtual/powercap
+        target: /sys/class/powercap
+        read_only: true
     env_file:
       - ./config/env/.env
     # depends_on:
