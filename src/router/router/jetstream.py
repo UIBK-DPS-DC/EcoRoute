@@ -66,6 +66,10 @@ class JetStreamClient:
                 name="ROUTING_RESPONSE",
                 subjects=["routing.response.>"],
             ),
+            StreamConfig(
+                name="ROUTER_UPDATES",
+                subjects=["router.update.>"],
+            ),
         ]
 
         for cfg in streams:

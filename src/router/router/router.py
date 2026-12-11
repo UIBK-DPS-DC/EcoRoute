@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import json
 import logging
 import os
@@ -54,19 +55,12 @@ class Router:
         self.router_num_models = {"router_uc": 5, "router_tacc": 4}
 
     async def init(self):
-        logger.info("Creating bucket LLM_REGISTRY...")
-        self.llm_kv = await self.create_kv_bucket("LLM_REGISTRY")
-        logger.info("Creating bucket ROUTERS...")
-        self.router_kv = await self.create_kv_bucket("ROUTERS")
-        logger.info("Creating bucket QUERIES...")
-        self.query_kv = await self.create_kv_bucket("QUERIES")
         logger.info("Registering to NATS...")
         await self.register()
         logger.info("Registered to NATS")
         logger.info("Starting NATS subscriptions...")
         await self.start_subscriptions()
         logger.info("Started NATS subscriptions")
-        asyncio.create_task(self.watch_router_updates())
         asyncio.create_task(self.trainer.run())
         asyncio.create_task(
             self.register_task(interval_seconds=self.heartbeat_interval)
@@ -78,24 +72,6 @@ class Router:
 
         logger.info("Routing model ready")
 
-    async def create_kv_bucket(self, bucket):
-        try:
-            # Try to get existing bucket
-            kv = await self.js.key_value(bucket)
-            return kv
-
-        except BucketNotFoundError:
-            try:
-                # Try to create it
-                kv = await self.js.create_key_value(bucket=bucket)
-                logger.info(f"Created {bucket} bucket")
-                return kv
-
-            except BadRequestError:
-                # Someone else created it at the same time
-                kv = await self.js.key_value(bucket)
-                return kv
-
     async def register(self):
         performance_averages = self.duckdb.get_router_performance_metrics(self.site)
 
@@ -103,6 +79,7 @@ class Router:
             "router_id": self.router_id,
             "host": self.router_id,
             "port": int(os.getenv("PORT", 8000)),
+            "num_models": len(self.llm_registry),
             "performance": {
                 performance.task: {
                     "avg_reward": performance.mean_reward,
@@ -113,9 +90,12 @@ class Router:
             },
         }
 
-        await self.router_kv.put(
-            f"routers.{self.router_id}", json.dumps(payload).encode()
+        await self.js.publish(
+            f"router.update.{self.router_id}",
+            json.dumps(payload).encode(),
         )
+
+        logger.debug(f"{self.router_id} heartbeat sent")
 
     async def register_task(self, interval_seconds=15):
         while True:
@@ -279,6 +259,12 @@ class Router:
             durable=f"router-request-consumer-{self.router_id}",
         )
 
+        await self.js.subscribe(
+            f"router.update.*",
+            cb=self._handle_router_update,
+            durable=f"router-updates-{self.router_id}",
+        )
+
     async def _handle_response(self, msg):
         receive_time = time.perf_counter()
         receive_timestamp = time.time()
@@ -307,6 +293,23 @@ class Router:
 
             await msg.ack()
 
+    def _get_pending_request_per_llm_snapshot_for_routing(self):
+        pending_requests_per_llm_snapshot = copy.deepcopy(self.pending_requests_per_llm)
+
+        for router_id, data in self.router_registry.items():
+            if (
+                router_id not in pending_requests_per_llm_snapshot
+                or data["num_models"] == 0
+            ):
+                continue
+
+            pending_requests_per_llm_snapshot[router_id] /= data["num_models"]
+
+            if pending_requests_per_llm_snapshot[router_id] < 0.0:
+                logger.warning(f"Negative pending requests for {router_id}")
+
+        return pending_requests_per_llm_snapshot
+
     async def handle_query(
         self, query: Query, query_from_router_receive_timestamp: float = None
     ):
@@ -320,7 +323,9 @@ class Router:
 
         routing_start_time = time.perf_counter()
 
-        pending_requests_per_llm_snapshot = self.pending_requests_per_llm
+        pending_requests_per_llm_snapshot = (
+            self._get_pending_request_per_llm_snapshot_for_routing()
+        )
 
         routing_result = await asyncio.to_thread(
             self.route,
@@ -553,6 +558,18 @@ class Router:
         except:
             logger.error(f"ACK failed for {query.query_id}")
 
+    async def _handle_router_update(self, msg):
+        data = json.loads(msg.data.decode())
+        logger.info(f"ROUTER UPDATE: {data=}")
+
+        if "router_id" not in data:
+            logger.warning(f"Invalid router update: Key 'router_id' not present.")
+
+        if data["router_id"] != self.router_id:
+            self.router_registry[data["router_id"]] = data
+
+        await msg.ack()
+
     async def _store_query(
         self,
         id,
@@ -599,18 +616,6 @@ class Router:
             reference.dataset,
             reference.subset,
         )
-
-    async def watch_router_updates(self):
-        watcher = await self.router_kv.watch("routers.*")
-        async for update in watcher:
-            if update is None:
-                continue
-            data = json.loads(update.value.decode())
-            router_id: str = update.key
-            router_id = router_id.removeprefix("routers.")
-            self.router_registry[router_id] = data
-            logger.debug(f"Updated router registry for {router_id}")
-            logger.info(f"Router info for {router_id}: {data}")
 
     def get_routers(self):
         return self.router_registry
