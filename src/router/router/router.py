@@ -34,6 +34,9 @@ class Router:
 
         self.llm_registry = {}
         self.router_registry = {}
+        self.llm_blacklist = []
+        self.router_blacklist = []
+        
         self.js = js
         self.task_classifier = task_classifier
         self.difficulty_classifier = difficulty_classifier
@@ -119,6 +122,10 @@ class Router:
     def _get_available_routers(self, task) -> List[AvailableRouter]:
         available_routers = []
         for router_id, data in self.router_registry.items():
+            if(router_id in self.router_blacklist):
+                logger.info(f"Skipping '{router_id}'. Router is disabled.")
+                continue
+
             if self.router_id in router_id:
                 continue
 
@@ -145,6 +152,9 @@ class Router:
     def _get_available_models(self):
         available_models = []
         for llm_id, data in self.llm_registry.items():
+            if(llm_id in self.llm_blacklist):
+                logger.info(f"Skipping '{llm_id}'. Model is disabled.")
+                continue
             if time.perf_counter() - data["last_update"] > self.model_ttl:
                 logger.info(f"Skipping {llm_id}. Model is outdated.")
                 continue
@@ -560,7 +570,6 @@ class Router:
 
     async def _handle_router_update(self, msg):
         data = json.loads(msg.data.decode())
-        logger.info(f"ROUTER UPDATE: {data=}")
 
         if "router_id" not in data:
             logger.warning(f"Invalid router update: Key 'router_id' not present.")
@@ -618,4 +627,46 @@ class Router:
         )
 
     def get_routers(self):
-        return self.router_registry
+        router_ids = []
+        for item in self.router_registry.values():
+            router_ids.append(item["router_id"])
+        return {"router_ids": router_ids, "disabled": self.router_blacklist}
+
+
+    def get_models(self):
+        llm_ids = []
+        for item in self.llm_registry.values():
+            llm_ids.append(item["llm_id"])
+        return {"llm_ids": llm_ids, "disabled": self.llm_blacklist}
+    
+
+    def disable_model(self, llm_id: str):
+        return self._disable_routing_option(llm_id, self.llm_blacklist, self.llm_registry)
+
+    def enable_model(self, llm_id: str):
+        return self._enable_routing_option(llm_id, self.llm_blacklist, self.llm_registry)
+
+    def disable_router(self, router_id: str):
+        return self._disable_routing_option(router_id, self.router_blacklist, self.router_registry)
+    
+    def enable_router(self, router_id: str):
+        return self._enable_routing_option(router_id, self.router_blacklist, self.router_registry)
+
+    def _disable_routing_option(self, id: str, blacklist: list[str], registry: dict):
+        if(id not in registry):
+            return {"success": False, "message": f"{id} is unknown."}
+        if(id in blacklist):
+            return {"success": False, "message": f"{id} is already disabled."}
+        
+        blacklist.append(id)
+        return {"success": True, "message": f"{id} is disabled"}
+    
+    def _enable_routing_option(self, id: str, blacklist: list[str], registry: dict):
+        if(id not in registry):
+            return {"success": False, "message": f"{id} is unknown"}
+        if(id not in blacklist):
+            return {"success": False, "message": f"{id} is already enabled"}
+        
+        blacklist.remove(id)
+        return {"success": True, "message": f"{id} is enabled"}
+

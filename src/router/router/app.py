@@ -1,8 +1,9 @@
 import logging
 import os
 import uuid
+from typing import Callable
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from nats.aio.client import Client as NATS
 from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
@@ -54,9 +55,39 @@ async def route_query(request: QueryRequest):
     return response["output"]
 
 
+@app.post("/disable-model")
+def disable_model(id: str):
+    return toggle_routing_option(id, router.disable_model)
+
+@app.post("/enable-model")
+def enable_model(id: str):
+    return toggle_routing_option(id, router.enable_model)
+
+@app.post("/disable-router")
+def disable_router(id: str):
+    return toggle_routing_option(id, router.disable_router)
+
+@app.post("/enable-router")
+def enable_router(id: str):
+    return toggle_routing_option(id, router.enable_router)
+
+def toggle_routing_option(id: str, method: Callable[[str], str]):
+    res = method(id)
+    if(not res["success"]):
+        raise HTTPException(
+            status_code=500,
+            detail=res["message"]
+        )
+    return res
+
 @app.get("/routers")
 def get_routers():
     return router.get_routers()
+
+
+@app.get("/models")
+def get_routers():
+    return router.get_models()
 
 
 @app.get("/save")
