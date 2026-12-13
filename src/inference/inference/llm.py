@@ -76,9 +76,12 @@ if "1" in LLM_ID:
 
 def create_request(prompt):
     if SITE == "uc":
-        return "http://localhost:8000/v1/completions", {
+        return "http://localhost:8000/v1/chat/completions", {
             "model": LLM_ID,
-            "prompt": prompt,
+            "messages": [
+                {"role": "system", "content": "You are a helpful assistant."},
+                {"role": "user", "content": prompt},
+            ],
             "max_tokens": config.model.max_output_tokens,
         }
     elif SITE == "tacc" or SITE == "edge":
@@ -118,21 +121,6 @@ async def call_vllm_local(prompt, active_queries=None):
         # await asyncio.sleep(latency)
 
     return {"choices": [{"text": json.dumps(performance["tasks"])}]}
-
-    # return {
-    #     "choices": [
-    #         {
-    #             "text": "Lorem ipsum dolor sit amet, "
-    #             "consetetur sadipscing elitr, sed diam "
-    #             "nonumy eirmod tempor invidunt ut labore "
-    #             "et dolore magna aliquyam erat, sed diam "
-    #             "voluptua. At vero eos et accusam et justo "
-    #             "duo dolores et ea rebum. Stet clita kasd "
-    #             "gubergren, no sea takimata sanctus est "
-    #             "Lorem ipsum dolor sit amet."
-    #         }
-    #     ]
-    # }
 
 
 call_vllm = call_vllm_local if LOCAL else call_vllm_remote
@@ -188,7 +176,7 @@ async def handle_request(msg):
             {
                 "query_id": query["query_id"],
                 "output": (
-                    response["choices"][0]["text"]
+                    response["choices"][0]["message"]["content"]
                     if "choices" in response
                     else response["message"]["content"]
                 ),
