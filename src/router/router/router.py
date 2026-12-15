@@ -36,7 +36,8 @@ class Router:
         self.router_registry = {}
         self.llm_blacklist = []
         self.router_blacklist = []
-        
+        self.llm_restrictions = {}
+
         self.js = js
         self.task_classifier = task_classifier
         self.difficulty_classifier = difficulty_classifier
@@ -122,7 +123,7 @@ class Router:
     def _get_available_routers(self, task) -> List[AvailableRouter]:
         available_routers = []
         for router_id, data in self.router_registry.items():
-            if(router_id in self.router_blacklist):
+            if router_id in self.router_blacklist:
                 logger.info(f"Skipping '{router_id}'. Router is disabled.")
                 continue
 
@@ -152,7 +153,7 @@ class Router:
     def _get_available_models(self):
         available_models = []
         for llm_id, data in self.llm_registry.items():
-            if(llm_id in self.llm_blacklist):
+            if llm_id in self.llm_blacklist:
                 logger.info(f"Skipping '{llm_id}'. Model is disabled.")
                 continue
             if time.perf_counter() - data["last_update"] > self.model_ttl:
@@ -276,11 +277,37 @@ class Router:
         )
 
     async def _handle_response(self, msg):
-        receive_time = time.perf_counter()
-        receive_timestamp = time.time()
         logger.info(f"_handle_request: Received msg: {msg}")
         data = json.loads(msg.data.decode())
         query_id = data["query_id"]
+        try:
+            logger.info(f"Checking LLM restrictions: {self.llm_restrictions}")
+            if (
+                data["llm_id"] in self.llm_restrictions
+                and "response_time" in self.llm_restrictions[data["llm_id"]]
+            ):
+                if "add" in self.llm_restrictions[data["llm_id"]]["response_time"]:
+                    logger.info(
+                        f"Adding response time restriction {self.llm_restrictions[data['llm_id']]['response_time']['add']} for {data['llm_id']} ({query_id})"
+                    )
+                    await asyncio.sleep(
+                        float(
+                            self.llm_restrictions[data["llm_id"]]["response_time"][
+                                "add"
+                            ]
+                        )
+                    )
+
+                    logger.info(
+                        f"Finished response time restriction {self.llm_restrictions[data['llm_id']]['response_time']['add']} for {data['llm_id']} ({query_id})"
+                    )
+        except:
+            logger.warning(
+                f"Applying response time restriction for query {query_id} on model {data['llm_id']} failed"
+            )
+        receive_time = time.perf_counter()
+        receive_timestamp = time.time()
+
         logger.info(f"Router received response for query {query_id}")
         data["router_receive_time"] = receive_time
         data["router_receive_timestamp"] = receive_timestamp
@@ -432,6 +459,7 @@ class Router:
                 network_time=None,
                 response_time=time.perf_counter() - start_time,
                 energy=None,
+                energy_router=None,
                 selection_probability=prob,
                 possible_models=possible_models,
                 available_routers=available_routers,
@@ -509,6 +537,29 @@ class Router:
         if float(response["energy"]) < 0.0:
             logger.warning(f"Faulty energy readings: {float(response['energy'])}")
 
+        energy_model = response["energy"]
+        try:
+            if (
+                selection_id in self.llm_restrictions
+                and "energy" in self.llm_restrictions[selection_id]
+            ):
+                if "add" in self.llm_restrictions[selection_id]["energy"]:
+                    energy_model += self.llm_restrictions[selection_id]["energy"]["add"]
+                    logger.info(
+                        f"Energy model after add: {energy_model} ({selection_id}, {query.query_id})"
+                    )
+                if "multiply" in self.llm_restrictions[selection_id]["energy"]:
+                    energy_model *= self.llm_restrictions[selection_id]["energy"][
+                        "multiply"
+                    ]
+                    logger.info(
+                        f"Energy model after multiply: {energy_model} ({selection_id}, {query.query_id})"
+                    )
+        except:
+            logger.warning(
+                f"Applying energy restriction for query {query.query_id} on model {selection_id} failed"
+            )
+
         await self._store_query(
             query.query_id,
             query.query,
@@ -521,7 +572,7 @@ class Router:
             response["execution_time"],
             network_time,
             latency,
-            response["energy"],
+            energy_model,
             energy_router,
             prob,
             possible_models,
@@ -632,41 +683,58 @@ class Router:
             router_ids.append(item["router_id"])
         return {"router_ids": router_ids, "disabled": self.router_blacklist}
 
-
     def get_models(self):
         llm_ids = []
         for item in self.llm_registry.values():
             llm_ids.append(item["llm_id"])
         return {"llm_ids": llm_ids, "disabled": self.llm_blacklist}
-    
 
     def disable_model(self, llm_id: str):
-        return self._disable_routing_option(llm_id, self.llm_blacklist, self.llm_registry)
+        return self._disable_routing_option(
+            llm_id, self.llm_blacklist, self.llm_registry
+        )
 
     def enable_model(self, llm_id: str):
-        return self._enable_routing_option(llm_id, self.llm_blacklist, self.llm_registry)
+        return self._enable_routing_option(
+            llm_id, self.llm_blacklist, self.llm_registry
+        )
 
     def disable_router(self, router_id: str):
-        return self._disable_routing_option(router_id, self.router_blacklist, self.router_registry)
-    
+        return self._disable_routing_option(
+            router_id, self.router_blacklist, self.router_registry
+        )
+
     def enable_router(self, router_id: str):
-        return self._enable_routing_option(router_id, self.router_blacklist, self.router_registry)
+        return self._enable_routing_option(
+            router_id, self.router_blacklist, self.router_registry
+        )
+
+    def restrict_model(self, llm_id: str, metric: str, mode: str, value: int):
+        if llm_id not in self.llm_restrictions:
+            self.llm_restrictions[llm_id] = {}
+
+        self.llm_restrictions[llm_id][metric] = {mode: value}
+        return self.llm_restrictions
+
+    def undo_restrictions(self, llm_id: str):
+        if llm_id in self.llm_restrictions:
+            self.llm_restrictions.pop(llm_id)
+        return self.llm_restrictions
 
     def _disable_routing_option(self, id: str, blacklist: list[str], registry: dict):
-        if(id not in registry):
+        if id not in registry:
             return {"success": False, "message": f"{id} is unknown."}
-        if(id in blacklist):
+        if id in blacklist:
             return {"success": False, "message": f"{id} is already disabled."}
-        
+
         blacklist.append(id)
         return {"success": True, "message": f"{id} is disabled"}
-    
+
     def _enable_routing_option(self, id: str, blacklist: list[str], registry: dict):
-        if(id not in registry):
+        if id not in registry:
             return {"success": False, "message": f"{id} is unknown"}
-        if(id not in blacklist):
+        if id not in blacklist:
             return {"success": False, "message": f"{id} is already enabled"}
-        
+
         blacklist.remove(id)
         return {"success": True, "message": f"{id} is enabled"}
-

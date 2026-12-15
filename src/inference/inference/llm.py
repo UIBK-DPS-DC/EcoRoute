@@ -120,7 +120,7 @@ async def call_vllm_local(prompt, active_queries=None):
         await asyncio.sleep(latency + 1.1**active_queries)
         # await asyncio.sleep(latency)
 
-    return {"choices": [{"text": json.dumps(performance["tasks"])}]}
+    return {"choices": [{"message": {"content": json.dumps(performance["tasks"])}}]}
 
 
 call_vllm = call_vllm_local if LOCAL else call_vllm_remote
@@ -175,6 +175,7 @@ async def handle_request(msg):
         json.dumps(
             {
                 "query_id": query["query_id"],
+                "llm_id": LLM_ID_CLEANED,
                 "output": (
                     response["choices"][0]["message"]["content"]
                     if "choices" in response

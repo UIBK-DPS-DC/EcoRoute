@@ -128,10 +128,10 @@ class Trainer:
         if failed:
             return -1.0
 
-        if mean_output_quality is None:
-            logger.warning("Mean output quality is not available")
-        elif normalized_output_quality < (0.75 * mean_output_quality):
-            return -1.0
+        # if mean_output_quality is None:
+        #     logger.warning("Mean output quality is not available")
+        # elif normalized_output_quality < (0.75 * mean_output_quality):
+        #     return -1.0
 
         # ensure no divisions by 0
         if mean_response_time < 0.1:

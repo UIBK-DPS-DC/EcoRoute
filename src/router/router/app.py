@@ -59,26 +59,38 @@ async def route_query(request: QueryRequest):
 def disable_model(id: str):
     return toggle_routing_option(id, router.disable_model)
 
+
 @app.post("/enable-model")
 def enable_model(id: str):
     return toggle_routing_option(id, router.enable_model)
+
 
 @app.post("/disable-router")
 def disable_router(id: str):
     return toggle_routing_option(id, router.disable_router)
 
+
 @app.post("/enable-router")
 def enable_router(id: str):
     return toggle_routing_option(id, router.enable_router)
 
+
+@app.post("/restrict-model")
+def restrict_model(id: str, metric: str, mode: str, value: int):
+    return router.restrict_model(id, metric, mode, value)
+
+
+@app.post("/undo-restrict-model")
+def restrict_model(id: str):
+    return router.undo_restrictions(id)
+
+
 def toggle_routing_option(id: str, method: Callable[[str], str]):
     res = method(id)
-    if(not res["success"]):
-        raise HTTPException(
-            status_code=500,
-            detail=res["message"]
-        )
+    if not res["success"]:
+        raise HTTPException(status_code=500, detail=res["message"])
     return res
+
 
 @app.get("/routers")
 def get_routers():
