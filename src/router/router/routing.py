@@ -31,12 +31,20 @@ class RoutingAlgorithm(ABC):
         llm_library: List[AvailableModel],
         context,
         prompt,
+        embeddings,
     ):
         pass
 
     @abstractmethod
     def learn(
-        self, router_library, llm_library, context, selected_llm, selection_prob, cost
+        self,
+        router_library,
+        llm_library,
+        context,
+        selected_llm,
+        selection_prob,
+        cost,
+        prompt,
     ):
         pass
 
@@ -62,6 +70,7 @@ class Heuristic(RoutingAlgorithm):
         llm_library: List[AvailableModel],
         context,
         prompt,
+        embeddings,
     ):
         num_actions = len(router_library) + len(llm_library)
 
@@ -120,7 +129,14 @@ class Heuristic(RoutingAlgorithm):
         return selection_probs
 
     def learn(
-        self, router_library, llm_library, context, selected_llm, selection_prob, cost
+        self,
+        router_library,
+        llm_library,
+        context,
+        selected_llm,
+        selection_prob,
+        cost,
+        prompt,
     ):
         pass
 
@@ -148,12 +164,13 @@ class Routing(RoutingAlgorithm):
         llm_library: List[AvailableModel],
         context,
         prompt,
+        embeddings,
     ):
         vw_string = self._create_vw_format(
             router_library=router_library,
             llm_library=llm_library,
             context=context,
-            prompt=prompt,
+            prompt=embeddings,
         )
         logger.info(f"VW format:\n{vw_string}")
 
@@ -287,7 +304,7 @@ class RandomSelection(RoutingAlgorithm):
     def __init__(self, config, **kwargs):
         super().__init__(config, **kwargs)
 
-    def predict(self, router_library, llm_library, context, prompt):
+    def predict(self, router_library, llm_library, context, prompt, embeddings):
         num_models = self.config.random.num_models
         options = []
         weights = []
@@ -343,7 +360,14 @@ class RandomSelection(RoutingAlgorithm):
             return selection_probs
 
     def learn(
-        self, router_library, llm_library, context, selected_llm, selection_prob, cost
+        self,
+        router_library,
+        llm_library,
+        context,
+        selected_llm,
+        selection_prob,
+        cost,
+        prompt,
     ):
         pass
 
@@ -355,7 +379,7 @@ class DataCollection(RoutingAlgorithm):
         self.queries_seen_router = {}
         self.router_num_models = self.config.collection.num_models
 
-    def predict(self, router_library, llm_library, context, prompt):
+    def predict(self, router_library, llm_library, context, prompt, embeddings):
         if prompt not in self.queries_seen:
             self.queries_seen[prompt] = []
         if prompt not in self.queries_seen_router:
@@ -403,7 +427,14 @@ class DataCollection(RoutingAlgorithm):
         return selection_probs
 
     def learn(
-        self, router_library, llm_library, context, selected_llm, selection_prob, cost
+        self,
+        router_library,
+        llm_library,
+        context,
+        selected_llm,
+        selection_prob,
+        cost,
+        prompt,
     ):
         pass
 
@@ -422,6 +453,19 @@ class RouterBenchAlgorithm(RoutingAlgorithm):
             if "|output_quality" in c:
                 models.append(f"{c.split('|')[0]}|output_quality")
         self.models_to_route = list(set(models))
+
+        # ========================================
+        # For local testing: TODO remove
+        self.models_to_route = sorted(
+            self.models_to_route, key=lambda x: (x.startswith("router"), x)
+        )
+
+        self.indices_for_models_to_route = {}
+        for i, model in enumerate(self.models_to_route):
+            self.indices_for_models_to_route[model] = i
+
+        logger.info(f"MODELS TO ROUTE TO: {self.models_to_route}")
+        # =====================================
 
         self.embedding_model = config.embedding_model
 
@@ -457,9 +501,9 @@ class RouterBenchAlgorithm(RoutingAlgorithm):
                 "response_time": (
                     self.train_data[f"{model}|response_time"].mean() - resp_min
                 )
-                / (resp_max - resp_min),
+                / (resp_max - resp_min + 0.01),  # to avoid div by 0
                 "energy": (self.train_data[f"{model}|energy"].mean() - energy_min)
-                / (energy_max - energy_min),
+                / (energy_max - energy_min + 0.01),  # to avoid div by 0
             }
 
         asyncio.create_task(self.pre_train_async())
@@ -481,6 +525,19 @@ class RouterBenchAlgorithm(RoutingAlgorithm):
             model_order[router.id] = len(llm_library) + idx
 
         probability = [0.0 for _ in range(len(llm_library) + len(router_library))]
+
+        # ========================================
+        # For local testing: TODO remove
+        ind = self.indices_for_models_to_route[predicted_id + "|output_quality"]
+        if ind < len(llm_library):
+            pred_id = llm_library[ind].id
+        else:
+            pred_id = router_library[ind - len(llm_library)].id
+
+        logger.info(f"MODEL ORDER: {model_order[pred_id]} | {pred_id}")
+        # probability[model_order[pred_id]] = 1.0
+        # ========================================
+
         probability[model_order[predicted_id]] = 1.0
 
         return probability
@@ -546,6 +603,7 @@ class KNNRouterBench(RouterBenchAlgorithm):
         llm_library: List[AvailableModel],
         context,
         prompt: str,
+        embeddings,
     ):
         prompt_embeddings = self.encoding_model.encode([prompt])
         if len(prompt_embeddings.shape) == 1:
@@ -561,6 +619,16 @@ class KNNRouterBench(RouterBenchAlgorithm):
                     model_name=model_name.split("|")[0]
                 )
             )
+
+        # weight = 1.0
+        # for model_name in self.models_to_route:
+        #     performance_scores[model_name] = performance_scores[
+        #         model_name
+        #     ] * weight - 0.5 * (
+        #         self.model_stats[model_name]["response_time"]
+        #         + self.model_stats[model_name]["energy"]
+        #     )
+
         models_to_route_to = performance_scores.idxmax(axis=1)
         selected_model = models_to_route_to.values[0]
         selected_model = selected_model.split("|")[0]
@@ -572,10 +640,23 @@ class KNNRouterBench(RouterBenchAlgorithm):
         )
 
     def learn(
-        self, router_library, llm_library, context, selected_llm, selection_prob, cost
+        self,
+        router_library,
+        llm_library,
+        context,
+        selected_llm,
+        selection_prob,
+        cost,
+        prompt,
     ):
         return super().learn(
-            router_library, llm_library, context, selected_llm, selection_prob, cost
+            router_library,
+            llm_library,
+            context,
+            selected_llm,
+            selection_prob,
+            cost,
+            prompt,
         )
 
     def save_model(self):
@@ -649,7 +730,7 @@ class MLPRouterBench(RouterBenchAlgorithm):
         finally:
             self.pre_train_done = True
 
-    def predict(self, router_library, llm_library, context, prompt):
+    def predict(self, router_library, llm_library, context, prompt, embeddings):
         prompt_embeddings = self.encoding_model.encode([prompt])
         if len(prompt_embeddings.shape) == 1:
             prompt_embeddings = np.vstack(prompt_embeddings)
@@ -664,6 +745,14 @@ class MLPRouterBench(RouterBenchAlgorithm):
                     model_name=model_name.split("|")[0]
                 )
             )
+        # weight = 1.0
+        # for model_name in self.models_to_route:
+        #     performance_scores[model_name] = performance_scores[
+        #         model_name
+        #     ] * weight - 0.5 * (
+        #         self.model_stats[model_name]["response_time"]
+        #         + self.model_stats[model_name]["energy"]
+        #     )
 
         best_model = pd.DataFrame(performance_scores).idxmax(axis=1)
         selected_model = best_model.values[0]
@@ -676,10 +765,23 @@ class MLPRouterBench(RouterBenchAlgorithm):
         )
 
     def learn(
-        self, router_library, llm_library, context, selected_llm, selection_prob, cost
+        self,
+        router_library,
+        llm_library,
+        context,
+        selected_llm,
+        selection_prob,
+        cost,
+        prompt,
     ):
         return super().learn(
-            router_library, llm_library, context, selected_llm, selection_prob, cost
+            router_library,
+            llm_library,
+            context,
+            selected_llm,
+            selection_prob,
+            cost,
+            prompt,
         )
 
     def save_model(self):

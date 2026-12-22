@@ -211,7 +211,11 @@ class Router:
                 router.pending_requests = pending_requests_per_llm[router.id]
 
         selection_probs = self.routing.predict(
-            available_routers, possible_models, context, str(query_embedding.tolist())
+            router_library=available_routers,
+            llm_library=possible_models,
+            context=context,
+            prompt=query.query,
+            embeddings=str(query_embedding.tolist()),
         )
 
         logger.info(f"Model selection probabilities = {selection_probs}")
@@ -485,6 +489,11 @@ class Router:
                 else np.asarray(energy_meter_result.dram).sum()
             )
             energy_router = (energy_pkg + energy_dram) / 1e6
+            if energy_router < 0.0:
+                logger.warning(
+                    f"Faulty router energy readings ({energy_router}). Setting router energy to 0."
+                )
+                energy_router = 0.0
 
         del self.pending_requests[query.query_id]
 

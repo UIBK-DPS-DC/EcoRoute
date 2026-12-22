@@ -265,9 +265,7 @@ class Trainer:
             training_sample
         )
 
-        normalized_response_time = self.normalize_metric(
-            training_sample.response_time, "response_time", dataset, subset
-        )
+        normalized_response_time = training_sample.response_time
 
         normalized_energy = 1.0
         if not training_sample.failed():
